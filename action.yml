@@ -116,9 +116,17 @@ runs:
         CHECKOUT_PATH: ${{ github.workspace }}/${{ inputs.path }}
       run: if command -v fw-mirror >/dev/null 2>&1; then fw-mirror dissociate "$CHECKOUT_PATH"; fi
 
+    # the refresh (a full fetch, every object checked, an upload) runs beside the job's next steps, never in its way: the machine's
+    # job-completed hook waits for it after the last step; it decides in a moment whether this job refreshes at all
     - name: Refresh the checkout cache
       if: inputs.repository == github.repository
       shell: bash
       env:
         FW_TOKEN: ${{ inputs.token }}
-      run: if command -v fw-mirror >/dev/null 2>&1; then fw-mirror publish; fi
+      run: |
+        if command -v fw-mirror >/dev/null 2>&1; then
+          env -u RUNNER_TRACKING_ID setsid nohup timeout 1200 fw-mirror publish > /tmp/fw-mirror-publish.log 2>&1 < /dev/null &
+          echo $! > /tmp/fw-mirror-publish.pid
+          for _ in $(seq 20); do kill -0 "$(cat /tmp/fw-mirror-publish.pid)" 2>/dev/null || break; sleep 0.1; done
+          if kill -0 "$(cat /tmp/fw-mirror-publish.pid)" 2>/dev/null; then echo "FlameWill: checkout cache: refreshing beside the job's next steps"; else cat /tmp/fw-mirror-publish.log; fi
+        fi
