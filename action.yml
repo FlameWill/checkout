@@ -116,8 +116,6 @@ runs:
         CHECKOUT_PATH: ${{ github.workspace }}/${{ inputs.path }}
       run: if command -v fw-mirror >/dev/null 2>&1; then fw-mirror dissociate "$CHECKOUT_PATH"; fi
 
-    # the refresh (a full fetch, every object checked, an upload) runs beside the job's next steps, never in its way: the machine's
-    # job-completed hook waits for it after the last step; it decides in a moment whether this job refreshes at all
     - name: Refresh the checkout cache
       if: inputs.repository == github.repository
       shell: bash
